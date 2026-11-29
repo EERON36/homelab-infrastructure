@@ -1,60 +1,178 @@
 # Troubleshooting log
 
-Problems I ran into while building and moving services in the lab. Each entry: symptom, cause, fix, and what I took from it.
+Real problems I've run into while building and running my homelab. I write each one down the same way: what I saw, what caused it, how I fixed it, and what I took from it. Writing it down makes me slow down and find the actual cause instead of just trying things until it works.
 
-## 1. Docker host could not reach the NAS or Jellyfin
+This log grows as the lab does.
 
-**Symptom.** After moving the media stack to the CI runner laptop, an NFS mount of the NAS hung. Ping to every address on the home network failed, including the gateway, while internet access and inbound SSH worked.
+## Contents
 
-**Cause.** The laptop's own hardening. An `nftables` table drops every outgoing connection to private address ranges, so CI jobs cannot touch the home network. `iptables -S` and `ufw status` showed nothing, because the rules live in a separate `inet` table. `nft list ruleset` showed it at once.
+1. [Docker host could not reach the NAS](#1-docker-host-could-not-reach-the-nas)
+2. [New files on the NAS didn't show up in my media apps](#2-new-files-on-the-nas-didnt-show-up-in-my-media-apps)
+3. [An app VM nearly ran out of disk space](#3-an-app-vm-nearly-ran-out-of-disk-space)
+4. [GitHub stopped running my CI jobs](#4-github-stopped-running-my-ci-jobs)
+5. [My web app was down for 9 hours after a nightly restart](#5-my-web-app-was-down-for-9-hours-after-a-nightly-restart)
+6. [SSH said "Permission denied" with the right key](#6-ssh-said-permission-denied-with-the-right-key)
+7. [VPN port forwarding hook got 403 Forbidden](#7-vpn-port-forwarding-hook-got-403-forbidden)
+8. [Metadata lookups timed out](#8-metadata-lookups-timed-out)
+9. [Disk failure and a partly lost library](#9-disk-failure-and-a-partly-lost-library)
+10. [Library import skipped films that existed](#10-library-import-skipped-films-that-existed)
 
-**Fix.** Kept the isolation and added two narrow accept rules ahead of the drop: one TCP port to the NAS for NFSv4, one to Jellyfin. The rules were added to the script that generates the table, not to the live table, because a timer reloads the table every minute.
+---
 
-**Lesson.** Check `nft list ruleset`, not only `iptables` and `ufw`. A rule set that heals itself has to be changed at its source.
+## 1. Docker host could not reach the NAS
 
-## 2. VPN port forwarding hook answered 403
+**Area:** Networking, firewall · **Tools:** `nft`, `iptables`, `ufw`, NFS
 
-**Symptom.** The VPN gateway container received a forwarded port from the provider, but its hook that sets the port in the client container through the client's HTTP API failed with `403 Forbidden`.
+**What I saw.** I moved my media stack to the CI runner laptop. After that, the NFS mount to the NAS just hung. The laptop couldn't ping anything on my home network, not even the router, but internet access and incoming SSH still worked.
 
-**Cause.** Two things. The client requires a login even from localhost by default. And in its current major version the setting that turns that off is read from a different section of the config file than most guides show. In the old place it is silently ignored.
+**Cause.** My own hardening. The laptop has an nftables table that blocks every outgoing connection to my home network, so CI jobs can't reach anything there. `iptables -S` and `ufw status` showed nothing, because these rules live in their own nftables table. `nft list ruleset` showed them right away.
 
-**Fix.** Stopped the container, set the option in the section the running version reads, started it again. Verified by reading the preferences back through the API: listening port equal to the forwarded port, bound to the VPN interface.
+**Fix.** I kept the isolation and added two narrow exceptions before the block rule: one TCP port to the NAS for NFSv4, and one to Jellyfin. I added them to the script that builds the rules, not to the live rules, because a timer reloads the rules every minute and would have wiped a live change.
 
-**Lesson.** When a setting has no effect, check where the running version actually stores it. Verify through the API, not by trusting the file.
-## 3. SSH: `Permission denied (publickey)` with the right key
+**What I learned.** Check `nft list ruleset`, not just `iptables` and `ufw`. And if something resets itself, change it where it comes from.
 
-**Symptom.** Key-based login to the laptop failed, although the key had been installed weeks earlier.
+---
 
-**Cause.** Wrong username. `known_hosts` on the workstation showed the host had been reached before, on the same day the key was created, so the key was fine and the account name had to be the variable.
+## 2. New files on the NAS didn't show up in my media apps
 
-**Fix.** Found the real account name in my own earlier notes. No guessing: repeated failed logins against a hardened host only risk a lockout.
+**Area:** Storage, NFS, LXC · **Tools:** NFS, Proxmox LXC
 
-**Lesson.** `Permission denied (publickey)` does not say which half is wrong. Use what the client already knows (`known_hosts`, `ssh -v`) to narrow it down before changing anything on the server.
+**What I saw.** Audiobookshelf, and I think Jellyfin too, could read what was already on the NAS, but new or updated files didn't show up.
 
-## 4. Library import skipped films that clearly existed
+**My setup.** The NAS is connected in two ways. Proxmox mounts it on both nodes as storage for backups, dumps and ISO images. And the media containers mount the share themselves, straight to their media folder.
 
-**Symptom.** The library manager imported 110 of about 125 films. A trilogy that played fine in Jellyfin was missing.
+**Cause.** Two separate things. After a reboot, the container sometimes tried to mount the share before it was ready, so the mount didn't come up properly. And even when the mount works, the apps can miss new files. My understanding is that they watch their folders for changes, and those change notifications don't reliably reach them over NFS when the files are added from another machine.
 
-**Cause.** The library manager expects one film per folder. The trilogy sat in one parent folder, and eight other films were loose files directly in the library root. Jellyfin tolerates both. A first search for the folder also missed it because the glob was case sensitive.
+**Fix.** I added a short delay before the share is mounted when the container starts, and that solved the startup problem. If an app still gets stuck now and then, restarting its service is usually enough.
 
-**Fix.** A small Python script against the library manager's REST API: look each film up by its database id, assert that title and year match, create a `Title (Year)` folder, move the video with its sidecar files using `mv -n`, then trigger a rescan and print which films now have a file. Nothing is overwritten or deleted except folders that are empty afterwards.
+**What I learned.** A mount that works when you test it can still fail at boot, because things start in a different order. And a share being mounted doesn't mean the app notices new files on it.
 
-**Lesson.** Assert before moving files. Search case-insensitively. Report the result from the application's point of view, not from the file system's.
+**Next step.** Set the apps to scan their libraries on a schedule, so they don't depend on noticing changes by themselves.
 
-## 5. Metadata lookups timed out during import
+---
 
-**Symptom.** A library import page spun for over an hour.
+## 3. An app VM nearly ran out of disk space
 
-**Cause.** Not local. DNS answered in milliseconds and the container had a working route. Timing the metadata service directly with `curl` showed most requests getting no response within 60 seconds while a few returned in about one second.
+**Area:** Storage, Proxmox, Linux · **Tools:** Proxmox, `lsblk`, `cryptsetup`, `resize2fs`, `df`
 
-**Fix.** Stopped retrying and scheduled the import for later, with a script that retries per folder and shows the matches before saving.
+**What I saw.** An update to a web app I host in a VM stopped before it began. Its pre-update check said the data disk needed at least 20 GiB free, and it only had 19.6.
 
-**Lesson.** Measure each layer separately (DNS, route, remote service) before changing local configuration. Sometimes the correct fix is to wait.
+**Cause.** The app keeps its data on a separate encrypted disk (LUKS2), and every update needs 20 GiB free there. The disk was 40 GB, which turned out to be too small to keep that much space free.
 
-## 6. Disk failure and a partly lost library
+**Fix.** I grew the disk without taking the app down:
 
-**Symptom.** After replacing a failed disk, some shows had folders but no episodes, and one file was a few megabytes instead of several gigabytes.
+1. In the Proxmox web interface, I resized the VM's data disk from 40 to 60 GB.
+2. Inside the VM, I checked with `lsblk` that it saw the new size.
+3. I grew the encryption layer with `cryptsetup resize`, then the file system with `resize2fs`.
+4. `df -h` showed the new space, 39 GB free. The app kept running the whole time.
 
-**Fix.** Scripted audit of the whole library: video files per folder, files far below expected size, and duplicate episodes by season and episode number across about a thousand files. Folders were only removed after confirming they held no video.
+Later I also cleared out old Docker images and build cache, which freed another 14 GB.
 
-**Lesson.** A folder listing is not an inventory. Count the files that matter and check their sizes.
+**What I learned.** A check that stops before anything changes is worth having: the update failed safely, with no downtime. And growing a disk happens in layers. The virtual disk, the encryption and the file system each need resizing, in that order.
+
+---
+
+## 4. GitHub stopped running my CI jobs
+
+**Area:** CI/CD, virtualisation · **Tools:** GitHub Actions, Hyper-V, Ubuntu Server, Docker
+
+**What I saw.** The automated tests for one of my projects stopped running on GitHub. First the free monthly minutes ran out. Another day, jobs were cancelled with "The job was not acquired by Runner of type hosted even after multiple attempts".
+
+**Cause.** I depended completely on GitHub's own runners. My tests are heavy, so the free minutes didn't last the month, and when GitHub's runners had problems I had no fallback.
+
+**Fix.** I moved the tests to my own self-hosted runners:
+
+1. First an Ubuntu Server VM in Hyper-V on my Windows PC, registered as a runner.
+2. Later a dedicated always-on Ubuntu laptop, isolated from my home network (see entry 1).
+3. A repository setting switches between my runners and GitHub's, so I can fall back by hand.
+4. Pull requests from forks and Dependabot always run on GitHub's runners, so outside code never runs on my hardware.
+
+Then I tuned the VM. I measured its memory over several test runs: it peaked at 3.8 GB of 8. So I switched it to Dynamic Memory (2 to 8 GB), which gives memory back to Windows between jobs. Docker's build cache had also grown to 45 GB, so the nightly cleanup now caps it at 10 GB.
+
+**What I learned.** Have a fallback for anything you depend on. And measure before you decide how big a machine needs to be.
+
+---
+
+## 5. My web app was down for 9 hours after a nightly restart
+
+**Area:** Monitoring, containers, incident · **Tools:** Docker Compose, ClamAV, health checks
+
+**What I saw.** A web app I host was down from about 03:20 to 12:15. Before that, file uploads had been refused for about a day, and nothing alerted me.
+
+**Cause.** The app scans uploaded files with ClamAV, an open-source virus scanner. For about 48 hours, ClamAV published no new virus signatures. The update tool was working fine; there was simply nothing new to download. But my setup treated old signatures as a failure. After the nightly backup, the restart checked the scanner three times, failed each time, and left the app stopped.
+
+**Fix.** Once fresh signatures arrived, I started the app again by hand. Then I changed the rules so this can't take the app down again:
+
+- The nightly restart now accepts old signatures, so the app comes back up.
+- Uploads still refuse old signatures, so no file gets through unscanned.
+- The backup alert now reports old signatures, so I hear about it right away.
+
+**What I learned.** A safety check should block only the risky part (uploads), not the whole service. And a problem without an alert can sit unnoticed for a whole day.
+
+---
+
+## 6. SSH said "Permission denied" with the right key
+
+**Area:** SSH, access · **Tools:** `ssh -v`, `known_hosts`
+
+**What I saw.** Logging in to the laptop with my SSH key failed with `Permission denied (publickey)`, even though I had set the key up weeks earlier.
+
+**Cause.** Wrong username. My workstation's `known_hosts` file showed I had connected to that host before, on the same day I created the key. So the key was fine, and the username had to be the problem.
+
+**Fix.** I found the right username in my own notes. I didn't guess, because repeated failed logins on a hardened machine can get you locked out.
+
+**What I learned.** `Permission denied (publickey)` doesn't tell you whether the key or the user is wrong. Use what the client already knows (`known_hosts`, `ssh -v`) to narrow it down before changing anything on the server.
+
+---
+
+## 7. VPN port forwarding hook got 403 Forbidden
+
+**Area:** Containers, VPN · **Tools:** Docker Compose, REST API
+
+**What I saw.** The VPN container got a forwarded port from the provider, but the hook that passes that port on to the download client failed with `403 Forbidden`.
+
+**Cause.** Two things together. The download client asks for a login even from the same machine by default. And in its current version, the setting that turns that off is read from a different section of the config file than most guides show. In the old place, it's silently ignored.
+
+**Fix.** I stopped the container, moved the setting to the section the current version reads, and started it again. Then I checked through the API that the listening port matched the forwarded port and was bound to the VPN interface.
+
+**What I learned.** When a setting does nothing, check where the version you're running actually reads it. Confirm through the app itself, not by trusting the config file.
+
+---
+
+## 8. Metadata lookups timed out
+
+**Area:** Networking, diagnosis · **Tools:** `curl`, DNS
+
+**What I saw.** An import page in one of my media apps kept loading for over an hour.
+
+**Cause.** Not my network. DNS answered in milliseconds and the container had a working route out. When I timed the metadata service directly with `curl`, most requests got no answer within 60 seconds, while a few came back in about a second. The problem was on their end.
+
+**Fix.** I stopped retrying and scheduled the import for later, with a script that retries one folder at a time and shows the matches before saving.
+
+**What I learned.** Test each layer on its own (DNS, route, the remote service) before changing local settings. Sometimes the right fix is to wait.
+
+---
+
+## 9. Disk failure and a partly lost library
+
+**Area:** Storage, recovery · **Tools:** Python, shell scripts
+
+**What I saw.** After I replaced a failed disk, some shows had folders but no episodes, and one file was a few megabytes instead of several gigabytes.
+
+**Fix.** I wrote a script to check the whole library, about a thousand files. It counted video files per folder, flagged files far smaller than expected, and found duplicate episodes by season and episode number. I only removed a folder after confirming it had no video in it.
+
+**What I learned.** A folder list is not an inventory. Count the files that matter and check their sizes.
+
+---
+
+## 10. Library import skipped films that existed
+
+**Area:** Automation, scripting · **Tools:** Python, REST API, `mv -n`
+
+**What I saw.** My library manager imported 110 of about 125 films. A trilogy that played fine in Jellyfin was missing.
+
+**Cause.** The library manager expects one film per folder. The trilogy was in one shared folder, and eight other films were loose files in the library root. Jellyfin handles both, so I hadn't noticed. My first search for the folder also missed it, because it was case sensitive.
+
+**Fix.** I wrote a small Python script that uses the library manager's API. For each film, it looks it up by its database ID, checks that the title and year match, creates a `Title (Year)` folder, and moves the video and the files that belong to it with `mv -n`, which never overwrites. Then it triggers a rescan and prints which films now have a file. Nothing gets overwritten or deleted, except folders that end up empty.
+
+**What I learned.** Check before moving files. Search without case sensitivity. And confirm the result in the app, not just in the file system.
