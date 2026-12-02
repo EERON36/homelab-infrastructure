@@ -16,6 +16,10 @@ This log grows as the lab does.
 8. [Metadata lookups timed out](#8-metadata-lookups-timed-out)
 9. [Disk failure and a partly lost library](#9-disk-failure-and-a-partly-lost-library)
 10. [Library import skipped films that existed](#10-library-import-skipped-films-that-existed)
+11. [Download client lost its network after a VPN restart](#11-download-client-lost-its-network-after-a-vpn-restart)
+12. [DNS went down because its disk was full](#12-dns-went-down-because-its-disk-was-full)
+13. [One indexer always timed out](#13-one-indexer-always-timed-out)
+14. [Monitoring agent only listened on localhost](#14-monitoring-agent-only-listened-on-localhost)
 
 ---
 
@@ -176,3 +180,66 @@ Then I tuned the VM. I measured its memory over several test runs: it peaked at 
 **Fix.** I wrote a small Python script that uses the library manager's API. For each film, it looks it up by its database ID, checks that the title and year match, creates a `Title (Year)` folder, and moves the video and the files that belong to it with `mv -n`, which never overwrites. Then it triggers a rescan and prints which films now have a file. Nothing gets overwritten or deleted, except folders that end up empty.
 
 **What I learned.** Check before moving files. Search without case sensitivity. And confirm the result in the app, not just in the file system.
+
+---
+
+## 11. Download client lost its network after a VPN restart
+
+**Area:** Containers, VPN · **Tools:** Docker Compose, cron, shell script
+
+**What I saw.** Downloads stopped and the download client's web page wouldn't load, even though the VPN container said it was healthy.
+
+**Cause.** The download client has no network of its own; it borrows the VPN container's. When the VPN container restarts, it gets a new network, but the client stays attached to the old one, which no longer exists. Docker doesn't fix that by itself.
+
+**Fix.** I recreated the client, and it worked again. So it can't happen unnoticed again, I wrote a small guard script that cron runs every minute. If the VPN is healthy but the client can't see the VPN interface, it waits 20 seconds, checks again, and then recreates the client and writes a line to a log. The script: [media-stack/qbt-guard.sh](../media-stack/qbt-guard.sh)
+
+**What I learned.** "Healthy" on one container says nothing about the containers that depend on it. Check the thing you actually care about, here whether the client can see the tunnel.
+
+---
+
+## 12. DNS went down because its disk was full
+
+**Area:** DNS, storage, LXC · **Tools:** Proxmox `pct`, `df`, `du`
+
+**What I saw.** AdGuard Home had stopped. Its log said it couldn't write its config file: `no space left on device`.
+
+**Cause.** The query log had grown to 1.1 GB on a small container disk. It was set to keep months of history, and nothing warned me as the disk filled up. When I restarted the container, it also came back without its network address.
+
+**Fix.**
+
+1. Grew the container's disk by 2 GB with `pct resize`.
+2. Deleted the old query log and set it to keep 7 days instead.
+3. Installed the standard network setup package, so the container gets its address back after every restart.
+4. Rebooted the container to prove that everything comes up by itself.
+
+I also added fallback DNS servers, so lookups keep working if one upstream fails.
+
+**What I learned.** Logs need a size or age limit from day one. And after fixing something, reboot on purpose, so you find out now and not during the next power cut.
+
+---
+
+## 13. One indexer always timed out
+
+**Area:** Networking, VPN · **Tools:** `curl`, HTTP proxy
+
+**What I saw.** One indexer in my indexer app failed its test every time, while all the others worked.
+
+**Cause.** My ISP blocks that site. From the laptop, `curl` to it timed out, but the same request from inside the VPN container answered right away.
+
+**Fix.** The VPN container has a built-in HTTP proxy. I turned it on, kept it off the host's ports so only containers can use it, and set only that one indexer to go through it. Everything else still goes direct.
+
+**What I learned.** Test from more than one place before blaming the app. And route only what needs it through the VPN, instead of everything.
+
+---
+
+## 14. Monitoring agent only listened on localhost
+
+**Area:** Monitoring, systemd, Proxmox · **Tools:** `systemctl`, `ss`, `apt`
+
+**What I saw.** I installed Glances on both Proxmox nodes for my dashboard graphs. On the first node, the dashboard couldn't reach it. On the second, `apt update` failed with `401 Unauthorized`.
+
+**Cause.** Two separate things. On the first node, the package's own service was still running, and it only listens on localhost. My own service file wasn't loaded yet, because I hadn't told systemd to reload. On the second node, the Proxmox enterprise repositories were still enabled, and they need a paid subscription.
+
+**Fix.** On the first node: `systemctl daemon-reload`, then a restart, and `ss` showed it listening on the network. On the second node: I disabled the enterprise repositories, after which `apt` worked and Glances installed.
+
+**What I learned.** After editing a systemd unit, always run `daemon-reload`, then check with `ss` what is actually listening, not what the file says.

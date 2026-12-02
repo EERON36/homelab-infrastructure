@@ -7,6 +7,7 @@
 #   PGID=100
 #   NAS_IP=...
 #   NAS_MEDIA_PATH=/export/path/to/Media
+#   APP_KEY=...   (speed test app, made with: echo -n 'base64:'; openssl rand -base64 32)
 #
 # Inside every container, /data is the NAS media share:
 #   /data/Downloads  /data/Incomplete  /data/Movies  /data/TV  /data/Anime
@@ -21,6 +22,7 @@ services:
       - /dev/net/tun:/dev/net/tun
     ports:
       - 8080:8080 # qBittorrent web page, reached through the VPN container
+      - 8000:8000 # VPN status for the dashboard; only key-protected read-only routes, see config/gluetun/auth
     environment:
       - VPN_SERVICE_PROVIDER=private internet access
       - OPENVPN_USER=${PIA_USER}
@@ -30,6 +32,8 @@ services:
       - VPN_PORT_FORWARDING=on
       # Tells qBittorrent the open port each time the VPN connects.
       - VPN_PORT_FORWARDING_UP_COMMAND=/bin/sh -c 'wget -O- --retry-connrefused --post-data "json={\"listen_port\":{{PORTS}},\"current_network_interface\":\"{{VPN_INTERFACE}}\",\"random_port\":false,\"upnp\":false}" http://127.0.0.1:8080/api/v2/app/setPreferences 2>&1'
+      # Built-in proxy for one indexer my ISP blocks; only the indexer app uses it, it isn't published.
+      - HTTPPROXY=on
       - TZ=Europe/Stockholm
     volumes:
       - ./config/gluetun:/gluetun
@@ -118,6 +122,36 @@ services:
       - ./config/seerr:/app/config
     ports:
       - 5055:5055
+    restart: unless-stopped
+
+  # Lets the dashboard list containers and their stats. Read-only: no starting, stopping or creating.
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: socket-proxy
+    environment:
+      - CONTAINERS=1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - 2375:2375
+    restart: unless-stopped
+
+  speedtest-tracker:
+    image: lscr.io/linuxserver/speedtest-tracker:latest
+    container_name: speedtest-tracker
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - APP_KEY=${APP_KEY}
+      - DB_CONNECTION=sqlite
+      - SPEEDTEST_SCHEDULE=0 */6 * * * # every 6 hours, each test uses some data
+      - APP_TIMEZONE=Europe/Stockholm
+      - DISPLAY_TIMEZONE=Europe/Stockholm
+      - PRUNE_RESULTS_OLDER_THAN=90
+    volumes:
+      - ./config/speedtest:/config
+    ports:
+      - 8765:80
     restart: unless-stopped
 
 volumes:

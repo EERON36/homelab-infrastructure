@@ -4,7 +4,7 @@ This is my home lab. I built it to learn Linux, virtualisation and networking ha
 
 Here I write down what I run, why I set it up the way I did, and the problems I've had to solve along the way. Passwords, keys, domain names and IP addresses are left out.
 
-Last updated: November 2026.
+Last updated: December 2026.
 
 ## Overview
 
@@ -16,7 +16,7 @@ flowchart TB
 
     subgraph cluster[Proxmox VE 9 cluster]
         direction LR
-        node1[Node 1<br/>i5-7300U, 16 GB<br/>9 LXC, 3 VM]
+        node1[Node 1<br/>i5-7300U, 16 GB<br/>10 LXC, 3 VM]
         node2[Node 2<br/>i5-8500T, 8 GB<br/>3 LXC, 1 VM]
         node3[Node 3<br/>planned]:::planned
     end
@@ -78,15 +78,42 @@ Two mini PCs run as one Proxmox VE 9 cluster, so I can manage both from the same
 | --- | --- |
 | Remote access | Tailscale |
 | Reverse proxy and TLS | Nginx Proxy Manager |
-| DNS filtering | AdGuard Home |
+| DNS filtering and local names | AdGuard Home |
 | Passwords | Vaultwarden |
-| Monitoring | Uptime Kuma |
+| Monitoring | Uptime Kuma, Glances |
+| Dashboard | Homepage |
 | Documentation | BookStack |
 | Media | Jellyfin, Audiobookshelf |
 | Utilities | Actual Budget, Stirling-PDF |
 | My own projects | Test, staging and backup VMs |
 
 Everything runs in LXC containers, except my project machines, which are VMs.
+
+## DNS and local names
+
+AdGuard Home is the DNS server for the whole network. It blocks ads, trackers and known malicious domains.
+
+- **Encrypted upstreams.** Lookups go out over DNS-over-HTTPS to two providers, with plain fallbacks if both fail.
+- **DNSSEC on**, so forged answers are rejected.
+- **Blocklists:** a general ad list, two well-known community lists, and a threat-intelligence list for phishing and malware domains.
+- **Short local names.** Instead of remembering IP addresses and ports, I type names like `homepage.home`. AdGuard points them at the reverse proxy, which forwards each one to the right service. Those proxy entries only accept connections from my home network and Tailscale.
+
+## Homepage dashboard
+
+My browser start page is a [Homepage](https://gethomepage.dev) dashboard in its own LXC container. It has two tabs:
+
+- **Home:** quick links, weather, search, what's downloading, the media apps, a speed test, VPN status and the state of both Proxmox nodes.
+- **Lab:** live CPU, memory and temperature graphs per node, NAS disk use, every Proxmox guest and every container on the laptop.
+
+I set it up so the dashboard can look but not touch:
+
+- Proxmox uses an API token with read-only rights.
+- Each node runs Glances, a small monitoring agent, for the live graphs.
+- The laptop's Docker is reached through a socket proxy that only allows listing containers and reading stats.
+- The VPN container's status API needs a key, and that key only opens three read-only routes.
+- All keys live in an `.env` file next to the dashboard, not in its config files.
+
+The background is an original mecha hangar I drew as an SVG.
 
 ## NAS
 
@@ -107,7 +134,7 @@ An always-on Ubuntu laptop runs my self-hosted GitHub Actions runners. Runners r
 
 ## Docker Compose media stack
 
-The laptop also runs a media stack of seven containers, all defined in one Compose file. I moved it here from the cluster to free up memory on the small nodes.
+The laptop also runs a media stack of nine containers, all defined in one Compose file. I moved it here from the cluster to free up memory on the small nodes.
 
 Things I set up on purpose:
 
@@ -115,6 +142,9 @@ Things I set up on purpose:
 - **Automatic port forwarding.** When the VPN gives me a forwarded port, a hook updates the download client, so I don't have to fix it by hand after a reconnect.
 - **NAS as a Docker volume.** The media share is mounted over NFS from the Compose file. If the NAS is down, the containers won't start, instead of quietly filling up the laptop's disk.
 - **No secrets in the file.** Passwords live in an `.env` file that isn't committed.
+- **Self-healing download client.** If the VPN container restarts, the download client is left with no network. A small script checks every minute and recreates it when that happens: [media-stack/qbt-guard.sh](media-stack/qbt-guard.sh)
+- **One blocked indexer goes through the VPN.** My ISP blocks one site the indexer app needs, so only that indexer uses the VPN container's built-in proxy.
+- **Speed test.** A speed test runs every 6 hours, and the result shows on my dashboard.
 - **Same user everywhere.** All containers run as the same user and group that owns the NAS share, so files one app writes can be read by the others.
 
 The Compose file: [media-stack/docker-compose.yml](media-stack/docker-compose.yml)
