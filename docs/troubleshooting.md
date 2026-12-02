@@ -20,6 +20,7 @@ This log grows as the lab does.
 12. [DNS went down because its disk was full](#12-dns-went-down-because-its-disk-was-full)
 13. [One indexer always timed out](#13-one-indexer-always-timed-out)
 14. [Monitoring agent only listened on localhost](#14-monitoring-agent-only-listened-on-localhost)
+15. [Password manager extension said my password was wrong](#15-password-manager-extension-said-my-password-was-wrong)
 
 ---
 
@@ -243,3 +244,23 @@ I also added fallback DNS servers, so lookups keep working if one upstream fails
 **Fix.** On the first node: `systemctl daemon-reload`, then a restart, and `ss` showed it listening on the network. On the second node: I disabled the enterprise repositories, after which `apt` worked and Glances installed.
 
 **What I learned.** After editing a systemd unit, always run `daemon-reload`, then check with `ss` what is actually listening, not what the file says.
+
+---
+
+## 15. Password manager extension said my password was wrong
+
+**Area:** Self-hosting, updates · **Tools:** server logs, `curl`, Rust/`cargo`
+
+**What I saw.** The Bitwarden extension in Firefox said my email or password was wrong. The same account signed in fine on the web vault, and I wasn't sure if it only failed from home.
+
+**Cause.** My Vaultwarden server was too old for the extension. The server log showed the extension's first request getting `404 Not Found`. Newer Bitwarden apps ask for the login settings from a new address, which Vaultwarden only added in version 1.36, and I was on 1.35.2. The extension then showed a generic "wrong password" message instead of the real error. Earlier failed attempts in the log were just typos, which made it look like a password problem.
+
+**Fix.**
+
+1. Backed up the database and settings first.
+2. Built the latest Vaultwarden from source in the container and updated the web vault.
+3. Checked that the new address answered, then signed in from the extension.
+
+I also set the server's public address in its settings. It still said `localhost`, which some apps rely on.
+
+**What I learned.** Read the server log before trusting the error message in the app. And a self-hosted server has to keep up with the official apps, because they update themselves and the server doesn't. I added nightly backups at the same time, see the README.

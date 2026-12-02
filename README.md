@@ -98,6 +98,16 @@ AdGuard Home is the DNS server for the whole network. It blocks ads, trackers an
 - **Blocklists:** a general ad list, two well-known community lists, and a threat-intelligence list for phishing and malware domains.
 - **Short local names.** Instead of remembering IP addresses and ports, I type names like `homepage.home`. AdGuard points them at the reverse proxy, which forwards each one to the right service. Those proxy entries only accept connections from my home network and Tailscale.
 
+## Password manager backups
+
+Vaultwarden holds all my passwords, so it gets its own nightly backup on top of the regular Proxmox backups:
+
+- At 03:30, the Proxmox host asks the Vaultwarden container for a fresh copy. The container uses SQLite's own backup function, so the copy is consistent while the server is running, and checks it before packing it.
+- The host moves the copy to its own folder on the NAS, readable by root only, and keeps 30 days.
+- The passwords inside are still encrypted with my master password, so a copy on its own is useless to someone else.
+
+The scripts: [vaultwarden/](vaultwarden/)
+
 ## Homepage dashboard
 
 My browser start page is a [Homepage](https://gethomepage.dev) dashboard in its own LXC container. It has two tabs:
@@ -168,3 +178,4 @@ I keep notes on real problems I've run into: what happened, why, how I fixed it 
 - Limit the NAS share the runner laptop can reach to media only
 - Back up the media stack settings to the NAS on a schedule
 - Write down my backup and restore steps, and test a full restore
+- Keep an encrypted Vaultwarden export somewhere outside the house
