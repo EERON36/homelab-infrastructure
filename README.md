@@ -12,7 +12,9 @@ Last updated: December 2026.
 flowchart TB
     internet((Internet))
     router[Router / gateway]
+    switch[8-port unmanaged switch]
     internet --- router
+    router --- switch
 
     subgraph cluster[Proxmox VE 9 cluster]
         direction LR
@@ -34,10 +36,10 @@ flowchart TB
 
     mac[MacBook Air M3<br/>admin client]
 
-    router --- cluster
-    router --- nas
-    router --- laptop
-    router --- ws
+    switch --- cluster
+    switch --- nas
+    switch --- ws
+    router -. Wi-Fi .- laptop
     mac -. Tailscale, SSH .-> cluster
     mac -. web interface .-> nas
 
@@ -54,6 +56,7 @@ flowchart TB
 | Machine | Hardware | What I use it for |
 | --- | --- | --- |
 | Router | UniFi Express 7 | Gateway, Wi-Fi and DHCP |
+| Switch | 8-port unmanaged switch | Wired connections for the servers and workstation |
 | Proxmox node 1 | Mini PC, Intel i5-7300U, 16 GB RAM | Core services and VMs for my own projects |
 | Proxmox node 2 | Mini PC, Intel i5-8500T, 8 GB RAM | Media services and a backup VM |
 | Proxmox node 3 | Mini PC | Joining the cluster next |
@@ -92,7 +95,7 @@ Everything runs in LXC containers, except my project machines, which are VMs.
 
 ## Network
 
-A UniFi Express 7 is my gateway and Wi-Fi access point.
+A UniFi Express 7 is my gateway and Wi-Fi access point. An 8-port unmanaged switch behind it connects the wired machines. The runner laptop is on Wi-Fi for now.
 
 - **Two networks.** The main LAN holds the lab. Guests get their own network on a separate VLAN, isolated from the LAN, with client isolation so guest devices can't see each other either.
 - **Public DNS for guests.** Guests can't reach my AdGuard server, so their network hands out public DNS servers directly. Before I changed that, guest devices waited on a DNS server they weren't allowed to reach, and every lookup was slow.

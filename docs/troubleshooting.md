@@ -315,7 +315,7 @@ Nothing ran it. The laptop runs Linux, and the download was never opened.
 
 1. **The laptop was awake.** Container logs kept going without a gap and just said "network unreachable". The lid switch is set to do nothing.
 2. **Wi-Fi dropped.** The system journal showed the router disconnecting the laptop, then the network name disappearing completely for about 2.5 minutes.
-3. **The wired network stayed up.** My desktop, on a cable to the same router, never lost its connection. An outside website check also alerted, because the internet itself was gone for about a minute.
+3. **The wired network stayed up.** My desktop, wired through the switch to the same router, never lost its connection. An outside website check also alerted, because the internet itself was gone for about a minute.
 4. **The router updated itself.** Its log showed an automatic firmware update starting at that exact time. The update restarts the Wi-Fi radios.
 
 After the Wi-Fi came back, the VPN reconnected and my guard script recreated the download client, just as it was built to.
