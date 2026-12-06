@@ -21,6 +21,9 @@ This log grows as the lab does.
 13. [One indexer always timed out](#13-one-indexer-always-timed-out)
 14. [Monitoring agent only listened on localhost](#14-monitoring-agent-only-listened-on-localhost)
 15. [Password manager extension said my password was wrong](#15-password-manager-extension-said-my-password-was-wrong)
+16. [A finished download was never imported](#16-a-finished-download-was-never-imported)
+17. [A fake episode that was really a program](#17-a-fake-episode-that-was-really-a-program)
+18. [Everything on the laptop went down at midnight](#18-everything-on-the-laptop-went-down-at-midnight)
 
 ---
 
@@ -264,3 +267,59 @@ I also added fallback DNS servers, so lookups keep working if one upstream fails
 I also set the server's public address in its settings. It still said `localhost`, which some apps rely on.
 
 **What I learned.** Read the server log before trusting the error message in the app. And a self-hosted server has to keep up with the official apps, because they update themselves and the server doesn't. I added nightly backups at the same time, see the README.
+
+---
+
+## 16. A finished download was never imported
+
+**Area:** Media automation · **Tools:** Sonarr activity queue, Sonarr API
+
+**What I saw.** A whole season finished downloading, but it never showed up in my library. Nothing was moved to the NAS, and no alert came through.
+
+**Cause.** The release name had the wrong year in it. It was named after an older show with the same title, while my library had the newer series. The library app had grabbed it by its ID, but at import time it compared the name, saw a mismatch and stopped to wait for me. It never alerted because I connected the Discord alerts after the import got stuck, and that alert only fires once, at the moment it happens.
+
+**Fix.** I checked that the files really were the right show, then told the library app to import that download folder through its API. The season moved into place and was renamed.
+
+**What I learned.** "Downloaded" and "imported" are two different steps, and the second one can stop quietly. The activity queue shows what is waiting for a decision, so I look there first when something is missing.
+
+---
+
+## 17. A fake episode that was really a program
+
+**Area:** Media automation, security · **Tools:** qBittorrent, Prowlarr, Sonarr
+
+**What I saw.** A new episode was downloading, but the files inside were an `.exe` and not a video.
+
+**Cause.** It came from a public indexer through the automatic RSS feed. Anyone can upload to public sites, and fake episodes with a malicious program inside are a common trick. The library app only sees the release name, so it looked like a real episode.
+
+**Fix.**
+
+1. Removed the download and its files, and blocklisted the release so it won't be grabbed again.
+2. Searched again, and a real copy came in from a private indexer.
+3. Removed the public indexer, so only private ones are left.
+4. Told the download client to never save executable file types, like `.exe`, `.scr`, `.bat` and `.msi`.
+
+Nothing ran it. The laptop runs Linux, and the download was never opened.
+
+**What I learned.** Automation will happily fetch whatever matches a name. Block what should never arrive at the download step, instead of trusting every source to be clean.
+
+---
+
+## 18. Everything on the laptop went down at midnight
+
+**Area:** Networking, Wi-Fi, monitoring · **Tools:** `docker logs`, `journalctl`, router logs, Uptime Kuma
+
+**What I saw.** Just after midnight, monitoring alerted that every service on the runner laptop was down. They all came back within 2 to 3 minutes on their own. I had opened and closed the laptop lid around the same time, so I wasn't sure what caused it.
+
+**Cause.** I went through it one layer at a time:
+
+1. **The laptop was awake.** Container logs kept going without a gap and just said "network unreachable". The lid switch is set to do nothing.
+2. **Wi-Fi dropped.** The system journal showed the router disconnecting the laptop, then the network name disappearing completely for about 2.5 minutes.
+3. **The wired network stayed up.** My desktop, on a cable to the same router, never lost its connection. An outside website check also alerted, because the internet itself was gone for about a minute.
+4. **The router updated itself.** Its log showed an automatic firmware update starting at that exact time. The update restarts the Wi-Fi radios.
+
+After the Wi-Fi came back, the VPN reconnected and my guard script recreated the download client, just as it was built to.
+
+**Fix.** Moved the router's automatic updates from nightly to Sunday at 04:00. I also gave every server a fixed address in the router while I was there.
+
+**What I learned.** Check each layer before guessing: is the machine awake, is the link up, is the router up. The lid was a red herring. Wi-Fi is the weak link for anything that acts as a server, so the laptop should be on a cable.

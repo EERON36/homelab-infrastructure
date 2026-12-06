@@ -53,6 +53,7 @@ flowchart TB
 
 | Machine | Hardware | What I use it for |
 | --- | --- | --- |
+| Router | UniFi Express 7 | Gateway, Wi-Fi and DHCP |
 | Proxmox node 1 | Mini PC, Intel i5-7300U, 16 GB RAM | Core services and VMs for my own projects |
 | Proxmox node 2 | Mini PC, Intel i5-8500T, 8 GB RAM | Media services and a backup VM |
 | Proxmox node 3 | Mini PC | Joining the cluster next |
@@ -88,6 +89,15 @@ Two mini PCs run as one Proxmox VE 9 cluster, so I can manage both from the same
 | My own projects | Test, staging and backup VMs |
 
 Everything runs in LXC containers, except my project machines, which are VMs.
+
+## Network
+
+A UniFi Express 7 is my gateway and Wi-Fi access point.
+
+- **Two networks.** The main LAN holds the lab. Guests get their own network on a separate VLAN, isolated from the LAN, with client isolation so guest devices can't see each other either.
+- **Public DNS for guests.** Guests can't reach my AdGuard server, so their network hands out public DNS servers directly. Before I changed that, guest devices waited on a DNS server they weren't allowed to reach, and every lookup was slow.
+- **Fixed addresses for servers.** Every server, node and service container has a DHCP reservation, set to the address it already had, so nothing in my configs had to change. Phones and laptops still get addresses from the pool.
+- **Updates on my schedule.** Router firmware updates install on Sunday at 04:00. The default nightly update once dropped the Wi-Fi at midnight and took the media stack offline: see [troubleshooting entry 18](docs/troubleshooting.md#18-everything-on-the-laptop-went-down-at-midnight).
 
 ## DNS and local names
 
@@ -153,7 +163,8 @@ Things I set up on purpose:
 - **NAS as a Docker volume.** The media share is mounted over NFS from the Compose file. If the NAS is down, the containers won't start, instead of quietly filling up the laptop's disk.
 - **No secrets in the file.** Passwords live in an `.env` file that isn't committed.
 - **Self-healing download client.** If the VPN container restarts, the download client is left with no network. A small script checks every minute and recreates it when that happens: [media-stack/qbt-guard.sh](media-stack/qbt-guard.sh)
-- **One blocked indexer goes through the VPN.** My ISP blocks one site the indexer app needs, so only that indexer uses the VPN container's built-in proxy.
+- **No programs in downloads.** The download client refuses to save executable file types like `.exe`, `.scr` and `.bat`. A fake episode once turned out to be an `.exe`, so I also stopped using public indexers.
+- **Alerts in Discord.** The library apps post to a Discord channel when a download needs a manual decision, on health problems and on upgrades.
 - **Speed test.** A speed test runs every 6 hours, and the result shows on my dashboard.
 - **Same user everywhere.** All containers run as the same user and group that owns the NAS share, so files one app writes can be read by the others.
 
@@ -179,3 +190,5 @@ I keep notes on real problems I've run into: what happened, why, how I fixed it 
 - Back up the media stack settings to the NAS on a schedule
 - Write down my backup and restore steps, and test a full restore
 - Keep an encrypted Vaultwarden export somewhere outside the house
+- Move the runner laptop from Wi-Fi to a cable, since it acts as a server
+- Make monitoring wait a few minutes before alerting, so short blips don't page me
