@@ -19,7 +19,7 @@ flowchart TB
     subgraph cluster[Proxmox VE 9 cluster]
         direction LR
         node1[Node 1<br/>i5-7300U, 16 GB<br/>10 LXC, 3 VM]
-        node2[Node 2<br/>i5-8500T, 8 GB<br/>3 LXC, 1 VM]
+        node2[Node 2<br/>i5-8500T, 8 GB<br/>2 LXC, 1 VM]
         node3[Node 3<br/>planned]:::planned
     end
 
