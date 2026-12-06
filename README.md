@@ -28,6 +28,7 @@ flowchart TB
     subgraph laptop[Ubuntu laptop, isolated from LAN by nftables]
         runners[GitHub Actions<br/>self-hosted runners]
         media[Media stack<br/>Docker Compose]
+        books[Tsundoku<br/>reading list]
         vpn{{VPN tunnel}}
         media --- vpn
     end
@@ -125,7 +126,7 @@ The scripts: [vaultwarden/](vaultwarden/)
 
 My browser start page is a [Homepage](https://gethomepage.dev) dashboard in its own LXC container. It has two tabs:
 
-- **Home:** quick links, weather, search, what's downloading, the media apps, a speed test, VPN status and the state of both Proxmox nodes.
+- **Home:** quick links, weather, search, the book I'm reading now, what's downloading, the media apps, a speed test, VPN status and the state of both Proxmox nodes.
 - **Lab:** live CPU, memory and temperature graphs per node, NAS disk use, every Proxmox guest and every container on the laptop.
 
 I set it up so the dashboard can look but not touch:
@@ -167,11 +168,23 @@ Things I set up on purpose:
 - **No secrets in the file.** Passwords live in an `.env` file that isn't committed.
 - **Self-healing download client.** If the VPN container restarts, the download client is left with no network. A small script checks every minute and recreates it when that happens: [media-stack/qbt-guard.sh](media-stack/qbt-guard.sh)
 - **No programs in downloads.** The download client refuses to save executable file types like `.exe`, `.scr` and `.bat`. A fake episode once turned out to be an `.exe`, so I also stopped using public indexers.
+- **New files show up right away.** When the library apps import something, they tell Jellyfin to scan, so I don't wait for its scheduled scan.
 - **Alerts in Discord.** The library apps post to a Discord channel when a download needs a manual decision, on health problems and on upgrades.
 - **Speed test.** A speed test runs every 6 hours, and the result shows on my dashboard.
 - **Same user everywhere.** All containers run as the same user and group that owns the NAS share, so files one app writes can be read by the others.
 
 The Compose file: [media-stack/docker-compose.yml](media-stack/docker-compose.yml)
+
+## Reading list
+
+[Tsundoku](https://github.com/EERON36/tsundoku) is a want-to-read list I built myself. It runs on the laptop as its own small container, next to the media stack.
+
+- I post a title and author in a Discord channel. A bot finds the book, saves it with its cover and replies to confirm.
+- A web page lists what I want to read, what I'm reading and what I've finished.
+- Once a week it checks the series I've read from, and posts in Discord when the next book is out.
+- It has a small JSON endpoint, so my dashboard shows the book I'm reading now and how many are waiting.
+
+The code, setup and screenshots are in its own repository.
 
 ## Local AI models
 
