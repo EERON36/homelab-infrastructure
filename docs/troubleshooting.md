@@ -21,9 +21,8 @@ This log grows as the lab does.
 13. [One indexer always timed out](#13-one-indexer-always-timed-out)
 14. [Monitoring agent only listened on localhost](#14-monitoring-agent-only-listened-on-localhost)
 15. [Password manager extension said my password was wrong](#15-password-manager-extension-said-my-password-was-wrong)
-16. [A finished download was never imported](#16-a-finished-download-was-never-imported)
-17. [A fake episode that was really a program](#17-a-fake-episode-that-was-really-a-program)
-18. [Everything on the laptop went down at midnight](#18-everything-on-the-laptop-went-down-at-midnight)
+16. [A fake episode that was really a program](#16-a-fake-episode-that-was-really-a-program)
+17. [Everything on the laptop went down at midnight](#17-everything-on-the-laptop-went-down-at-midnight)
 
 ---
 
@@ -270,21 +269,7 @@ I also set the server's public address in its settings. It still said `localhost
 
 ---
 
-## 16. A finished download was never imported
-
-**Area:** Media automation · **Tools:** Sonarr activity queue, Sonarr API
-
-**What I saw.** A whole season finished downloading, but it never showed up in my library. Nothing was moved to the NAS, and no alert came through.
-
-**Cause.** The release name had the wrong year in it. It was named after an older show with the same title, while my library had the newer series. The library app had grabbed it by its ID, but at import time it compared the name, saw a mismatch and stopped to wait for me. It never alerted because I connected the Discord alerts after the import got stuck, and that alert only fires once, at the moment it happens.
-
-**Fix.** I checked that the files really were the right show, then told the library app to import that download folder through its API. The season moved into place and was renamed.
-
-**What I learned.** "Downloaded" and "imported" are two different steps, and the second one can stop quietly. The activity queue shows what is waiting for a decision, so I look there first when something is missing.
-
----
-
-## 17. A fake episode that was really a program
+## 16. A fake episode that was really a program
 
 **Area:** Media automation, security · **Tools:** qBittorrent, Prowlarr, Sonarr
 
@@ -305,7 +290,7 @@ Nothing ran it. The laptop runs Linux, and the download was never opened.
 
 ---
 
-## 18. Everything on the laptop went down at midnight
+## 17. Everything on the laptop went down at midnight
 
 **Area:** Networking, Wi-Fi, monitoring · **Tools:** `docker logs`, `journalctl`, router logs, Uptime Kuma
 

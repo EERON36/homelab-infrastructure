@@ -100,7 +100,7 @@ A UniFi Express 7 is my gateway and Wi-Fi access point. An 8-port unmanaged swit
 - **Two networks.** The main LAN holds the lab. Guests get their own network on a separate VLAN, isolated from the LAN, with client isolation so guest devices can't see each other either.
 - **Public DNS for guests.** Guests can't reach my AdGuard server, so their network hands out public DNS servers directly. Before I changed that, guest devices waited on a DNS server they weren't allowed to reach, and every lookup was slow.
 - **Fixed addresses for servers.** Every server, node and service container has a DHCP reservation, set to the address it already had, so nothing in my configs had to change. Phones and laptops still get addresses from the pool.
-- **Updates on my schedule.** Router firmware updates install on Sunday at 04:00. The default nightly update once dropped the Wi-Fi at midnight and took the media stack offline: see [troubleshooting entry 18](docs/troubleshooting.md#18-everything-on-the-laptop-went-down-at-midnight).
+- **Updates on my schedule.** Router firmware updates install on Sunday at 04:00. The default nightly update once dropped the Wi-Fi at midnight and took the media stack offline: see [troubleshooting entry 17](docs/troubleshooting.md#17-everything-on-the-laptop-went-down-at-midnight).
 
 ## DNS and local names
 
