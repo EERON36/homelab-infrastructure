@@ -25,8 +25,6 @@ services:
       - 8000:8000 # VPN status for the dashboard; only key-protected read-only routes, see config/gluetun/auth
     environment:
       - VPN_SERVICE_PROVIDER=private internet access
-      - OPENVPN_USER=${PIA_USER}
-      - OPENVPN_PASSWORD=${PIA_PASS}
       - SERVER_REGIONS=SE Stockholm
       - PORT_FORWARD_ONLY=true
       - VPN_PORT_FORWARDING=on
@@ -37,6 +35,9 @@ services:
       - TZ=Europe/Stockholm
     volumes:
       - ./config/gluetun:/gluetun
+      # VPN login as files, not variables, so the socket proxy can't reveal it
+      - ./secrets/openvpn_user:/run/secrets/openvpn_user:ro
+      - ./secrets/openvpn_password:/run/secrets/openvpn_password:ro
     restart: unless-stopped
 
   qbittorrent:
@@ -125,6 +126,7 @@ services:
     restart: unless-stopped
 
   # Lets the dashboard list containers and their stats. Read-only: no starting, stopping or creating.
+  # A host firewall rule (DOCKER-USER chain) drops port 2375 from everything except the dashboard.
   socket-proxy:
     image: tecnativa/docker-socket-proxy:latest
     container_name: socket-proxy

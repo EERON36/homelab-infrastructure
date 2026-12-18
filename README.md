@@ -111,6 +111,7 @@ AdGuard Home is the DNS server for the whole network. It blocks ads, trackers an
 - **DNSSEC on**, so forged answers are rejected.
 - **Blocklists:** a general ad list, two well-known community lists, and a threat-intelligence list for phishing and malware domains.
 - **Short local names.** Instead of remembering IP addresses and ports, I type names like `homepage.home`. AdGuard points them at the reverse proxy, which forwards each one to the right service. Those proxy entries only accept connections from my home network and Tailscale.
+- **Public sites only answer Cloudflare.** The few public addresses accept traffic from Cloudflare, my home network and Tailscale, so nobody can skip Cloudflare by going straight to my IP.
 
 ## Password manager backups
 
@@ -133,7 +134,7 @@ I set it up so the dashboard can look but not touch:
 
 - Proxmox uses an API token with read-only rights.
 - Each node runs Glances, a small monitoring agent, for the live graphs.
-- The laptop's Docker is reached through a socket proxy that only allows listing containers and reading stats.
+- The laptop's Docker is reached through a socket proxy that only allows listing containers and reading stats, and a firewall rule lets only the dashboard reach it.
 - The VPN container's status API needs a key, and that key only opens three read-only routes.
 - All keys live in an `.env` file next to the dashboard, not in its config files.
 
@@ -165,10 +166,12 @@ Things I set up on purpose:
 - **VPN kill switch.** The download client has no network of its own. It shares the VPN container's network, so if the VPN goes down, it has no connection at all.
 - **Automatic port forwarding.** When the VPN gives me a forwarded port, a hook updates the download client, so I don't have to fix it by hand after a reconnect.
 - **NAS as a Docker volume.** The media share is mounted over NFS from the Compose file. If the NAS is down, the containers won't start, instead of quietly filling up the laptop's disk.
-- **No secrets in the file.** Passwords live in an `.env` file that isn't committed.
+- **No secrets in the file.** Passwords live in an `.env` file that isn't committed. The VPN login is mounted as files instead of environment variables, because anything that can inspect a container can read its variables.
 - **Self-healing download client.** If the VPN container restarts, the download client is left with no network. A small script checks every minute and recreates it when that happens: [media-stack/qbt-guard.sh](media-stack/qbt-guard.sh)
 - **No programs in downloads.** The download client refuses to save executable file types like `.exe`, `.scr` and `.bat`. A fake episode once turned out to be an `.exe`, so I also stopped using public indexers.
-- **New files show up right away.** When the library apps import something, they tell Jellyfin to scan, so I don't wait for its scheduled scan.
+- **New files show up within minutes.** The library apps tell Jellyfin to scan after each import. Jellyfin waits 3 minutes first, so the NAS has time to show the new folder.
+- **Room for streaming.** Downloads are capped at 60 Mbps down and 40 up, so remote Jellyfin streams always have room on my 100 Mbps line.
+- **Subtitles that fit.** Bazarr uses two subtitle sources, skips files that already have subtitles, and syncs each download to the audio.
 - **Alerts in Discord.** The library apps post to a Discord channel when a download needs a manual decision, on health problems and on upgrades.
 - **Speed test.** A speed test runs every 6 hours, and the result shows on my dashboard.
 - **Same user everywhere.** All containers run as the same user and group that owns the NAS share, so files one app writes can be read by the others.
