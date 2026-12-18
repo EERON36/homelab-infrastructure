@@ -61,7 +61,7 @@ flowchart TB
 | Proxmox node 1 | Mini PC, Intel i5-7300U, 16 GB RAM | Core services and VMs for my own projects |
 | Proxmox node 2 | Mini PC, Intel i5-8500T, 8 GB RAM | Media services and a backup VM |
 | Proxmox node 3 | Mini PC | Joining the cluster next |
-| NAS | AMD Turion II Neo N54L, 8 GB RAM | OpenMediaVault, NFS and SMB shares |
+| NAS | HP MicroServer Gen7 (AMD Turion II Neo N54L), 2 GB RAM, 3 data disks and 1 parity disk (11.5 TB raw) | OpenMediaVault 7, NFS and SMB shares |
 | Laptop | Ubuntu 26.04, always on | GitHub Actions runners and Docker |
 | Workstation | Ryzen 5 7600X, 32 GB RAM, RTX 3070 | Daily driver, local AI models, admin |
 | MacBook Air M3 | Apple M3 | Admin laptop: Tailscale, SSH and web interfaces |
@@ -144,6 +144,10 @@ The background is an original mecha hangar I drew as an SVG.
 
 My NAS runs OpenMediaVault and shares storage over NFS for Linux and SMB for Windows. I use it for three things: Proxmox backups, ISO images and templates, and my media library.
 
+Three data disks of different sizes (1.5, 2 and 4 TB) are pooled into one 7.4 TB share with mergerfs, and a fourth 4 TB disk holds SnapRAID parity, which is checked weekly. The disks fill fairly evenly, so I don't rebalance by hand: moving files would only force a big parity resync.
+
+The hardware is old, so I'm keeping it on OpenMediaVault 7 with security updates and plan to replace it within a year instead of upgrading.
+
 Downloads and the media library sit on the same share on purpose. That way a finished download is just renamed into place instead of copied.
 
 Earlier this year a disk failed and I lost some media. Since then I check the library with a script (missing files, duplicates, odd folders) instead of trusting what the folders look like.
@@ -205,6 +209,7 @@ I keep notes on real problems I've run into: what happened, why, how I fixed it 
 ## What's next
 
 - Add the third Proxmox node to the cluster
+- Replace the NAS with newer hardware
 - Limit the NAS share the runner laptop can reach to media only
 - Back up the media stack settings to the NAS on a schedule
 - Write down my backup and restore steps, and test a full restore
