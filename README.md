@@ -202,6 +202,19 @@ My workstation also runs AI models locally, with no cloud services involved:
 
 The graphics card has 8 GB of memory, and that decides which models fit.
 
+## Work laptop
+
+I moved my work laptop from Windows to Fedora with KDE Plasma. It drives a 3440x1440 ultrawide and a second, vertical monitor, and has to stay smooth with the desktop zoomed in. It has only integrated Intel graphics, so I measured first and changed things one at a time:
+
+- **Video on the graphics chip.** Fedora leaves some video formats out of its driver. With Intel's full driver from RPM Fusion, a 1440p AV1 test clip went from 51% of a processor core to 4%.
+- **Smooth zoom.** I use my own KDE plugin, [Zoom per Screen](https://github.com/EERON36/kwin-zoom-per-screen), which zooms one monitor at a time. Its sharp text scaling kept the graphics chip at 100% and made video choppy. The cause was a color conversion that ran up to 21 times for every pixel. Running it once made the scaling about three times faster, and the text looks the same.
+- **Lower network delay.** Wi-Fi power saving added delay to everything I do over remote desktop. With it off, the average delay to my router went from 19 ms to 3 ms.
+- **One key moves both monitors.** My workstation and the laptop share two monitors. A shortcut runs `kscreen-doctor --dpms off`, which turns off the screens on one computer, and the monitors then find the other one by themselves.
+- **A fallback for the zoom.** The plugin has to be rebuilt after Plasma updates. A small check at login turns on KDE's own zoom if mine didn't load, so I'm never without it.
+- **Same setup as at home.** Automatic window tiling, the same shortcuts and terminal tools, and a bright frame around the active window. Charging stops at 80%, because the laptop is nearly always plugged in.
+
+I set it up over SSH from my workstation, and wrote down every change with how to undo it.
+
 ## Troubleshooting log
 
 I keep notes on real problems I've run into: what happened, why, how I fixed it and what I learned. You can read them in [docs/troubleshooting.md](docs/troubleshooting.md).
