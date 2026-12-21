@@ -33,7 +33,7 @@ flowchart TB
         media --- vpn
     end
 
-    ws[Workstation, RTX 3070<br/>dual boot Windows 11 / Kubuntu<br/>local AI models]
+    ws[Workstation, RTX 3070<br/>dual boot Windows 11 / CachyOS<br/>daily driver]
 
     mac[MacBook Air M3<br/>admin client]
 
@@ -63,7 +63,7 @@ flowchart TB
 | Proxmox node 3 | Mini PC | Joining the cluster next |
 | NAS | HP MicroServer Gen7 (AMD Turion II Neo N54L), 2 GB RAM, 3 data disks and 1 parity disk (11.5 TB raw) | OpenMediaVault 7, NFS and SMB shares |
 | Laptop | Ubuntu 26.04, always on | GitHub Actions runners and Docker |
-| Workstation | Ryzen 5 7600X, 32 GB RAM, RTX 3070 | Daily driver, local AI models, admin |
+| Workstation | Ryzen 5 7600X, 32 GB RAM, RTX 3070 | Daily driver and admin, on CachyOS (KDE Plasma) |
 | MacBook Air M3 | Apple M3 | Admin laptop: Tailscale, SSH and web interfaces |
 
 I also have two domains pointing at the lab, with DNS managed in Cloudflare.
@@ -195,12 +195,12 @@ The code, setup and screenshots are in its own repository.
 
 ## Local AI models
 
-My workstation also runs AI models locally, with no cloud services involved:
+Nothing is running at the moment. Before I moved my workstation from Kubuntu to CachyOS, I ran AI models locally on it, with no cloud services involved:
 
 - **Windows:** ComfyUI for image generation, kohya for LoRA training, and Qwen3-TTS for speech
 - **Kubuntu:** LM Studio running Qwen3-Coder to help with code
 
-The graphics card has 8 GB of memory, and that decides which models fit.
+The graphics card has 8 GB of memory, and that decides which models fit if I set it up again.
 
 ## Work laptop
 
