@@ -2,8 +2,6 @@
 
 Real problems I've run into while building and running my homelab. I write each one down the same way: what I saw, what caused it, how I fixed it, and what I took from it. Writing it down makes me slow down and find the actual cause instead of just trying things until it works.
 
-This log grows as the lab does.
-
 ## Contents
 
 1. [Docker host could not reach the NAS](#1-docker-host-could-not-reach-the-nas)
@@ -37,7 +35,7 @@ This log grows as the lab does.
 
 **Fix.** I kept the isolation and added two narrow exceptions before the block rule: one TCP port to the NAS for NFSv4, and one to Jellyfin. I added them to the script that builds the rules, not to the live rules, because a timer reloads the rules every minute and would have wiped a live change.
 
-**What I learned.** Check `nft list ruleset`, not just `iptables` and `ufw`. And if something resets itself, change it where it comes from.
+**What I learned.** `iptables` and `ufw` don't show every rule, so I check `nft list ruleset` too. If something resets itself, change it where it comes from.
 
 ---
 
@@ -76,7 +74,7 @@ This log grows as the lab does.
 
 Later I also cleared out old Docker images and build cache, which freed another 14 GB.
 
-**What I learned.** A check that stops before anything changes is worth having: the update failed safely, with no downtime. And growing a disk happens in layers. The virtual disk, the encryption and the file system each need resizing, in that order.
+**What I learned.** The pre-update check was worth having, because the update failed safely, with no downtime. To grow a disk like this, resize the virtual disk first, then the encryption, then the file system.
 
 ---
 
@@ -97,7 +95,7 @@ Later I also cleared out old Docker images and build cache, which freed another 
 
 Then I tuned the VM. I measured its memory over several test runs: it peaked at 3.8 GB of 8. So I switched it to Dynamic Memory (2 to 8 GB), which gives memory back to Windows between jobs. Docker's build cache had also grown to 45 GB, so the nightly cleanup now caps it at 10 GB.
 
-**What I learned.** Have a fallback for anything you depend on. And measure before you decide how big a machine needs to be.
+**What I learned.** Have a fallback for anything you depend on, and measure before you decide how big a machine needs to be.
 
 ---
 
@@ -107,7 +105,7 @@ Then I tuned the VM. I measured its memory over several test runs: it peaked at 
 
 **What I saw.** A web app I host was down from about 03:20 to 12:15. Before that, file uploads had been refused for about a day, and nothing alerted me.
 
-**Cause.** The app scans uploaded files with ClamAV, an open-source virus scanner. For about 48 hours, ClamAV published no new virus signatures. The update tool was working fine; there was simply nothing new to download. But my setup treated old signatures as a failure. After the nightly backup, the restart checked the scanner three times, failed each time, and left the app stopped.
+**Cause.** The app scans uploaded files with ClamAV, an open-source virus scanner. For about 48 hours, ClamAV published no new virus signatures. The update tool was working fine and had nothing new to download, but my setup treated old signatures as a failure. After the nightly backup, the restart checked the scanner three times, failed each time, and left the app stopped.
 
 **Fix.** Once fresh signatures arrived, I started the app again by hand. Then I changed the rules so this can't take the app down again:
 
@@ -115,7 +113,7 @@ Then I tuned the VM. I measured its memory over several test runs: it peaked at 
 - Uploads still refuse old signatures, so no file gets through unscanned.
 - The backup alert now reports old signatures, so I hear about it right away.
 
-**What I learned.** A safety check should block only the risky part (uploads), not the whole service. And a problem without an alert can sit unnoticed for a whole day.
+**What I learned.** Old signatures are a good reason to block uploads, but not to keep the whole app down. The refused uploads also went unnoticed for about a day because nothing alerted me.
 
 ---
 
@@ -143,7 +141,7 @@ Then I tuned the VM. I measured its memory over several test runs: it peaked at 
 
 **Fix.** I stopped the container, moved the setting to the section the current version reads, and started it again. Then I checked through the API that the listening port matched the forwarded port and was bound to the VPN interface.
 
-**What I learned.** When a setting does nothing, check where the version you're running actually reads it. Confirm through the app itself, not by trusting the config file.
+**What I learned.** When a setting does nothing, check where the version you're running reads it, and confirm the result through the app itself.
 
 ---
 
@@ -157,7 +155,7 @@ Then I tuned the VM. I measured its memory over several test runs: it peaked at 
 
 **Fix.** I stopped retrying and scheduled the import for later, with a script that retries one folder at a time and shows the matches before saving.
 
-**What I learned.** Test each layer on its own (DNS, route, the remote service) before changing local settings. Sometimes the right fix is to wait.
+**What I learned.** Test each layer on its own (DNS, route, the remote service) before changing local settings. Here there was nothing to fix on my side, so I had to wait.
 
 ---
 
@@ -169,7 +167,7 @@ Then I tuned the VM. I measured its memory over several test runs: it peaked at 
 
 **Fix.** I wrote a script to check the whole library, about a thousand files. It counted video files per folder, flagged files far smaller than expected, and found duplicate episodes by season and episode number. I only removed a folder after confirming it had no video in it.
 
-**What I learned.** A folder list is not an inventory. Count the files that matter and check their sizes.
+**What I learned.** A folder can be there without any episodes in it. Count the files that matter and check their sizes.
 
 ---
 
@@ -183,7 +181,7 @@ Then I tuned the VM. I measured its memory over several test runs: it peaked at 
 
 **Fix.** I wrote a small Python script that uses the library manager's API. For each film, it looks it up by its database ID, checks that the title and year match, creates a `Title (Year)` folder, and moves the video and the files that belong to it with `mv -n`, which never overwrites. Then it triggers a rescan and prints which films now have a file. Nothing gets overwritten or deleted, except folders that end up empty.
 
-**What I learned.** Check before moving files. Search without case sensitivity. And confirm the result in the app, not just in the file system.
+**What I learned.** Check before moving files, and search without case sensitivity. Afterwards, confirm the result in the app as well as in the file system.
 
 ---
 
@@ -197,7 +195,7 @@ Then I tuned the VM. I measured its memory over several test runs: it peaked at 
 
 **Fix.** I recreated the client, and it worked again. So it can't happen unnoticed again, I wrote a small guard script that cron runs every minute. If the VPN is healthy but the client can't see the VPN interface, it waits 20 seconds, checks again, and then recreates the client and writes a line to a log. The script: [media-stack/qbt-guard.sh](../media-stack/qbt-guard.sh)
 
-**What I learned.** "Healthy" on one container says nothing about the containers that depend on it. Check the thing you actually care about, here whether the client can see the tunnel.
+**What I learned.** "Healthy" on one container says nothing about the containers that depend on it, so my script checks whether the client itself can see the tunnel.
 
 ---
 
@@ -232,7 +230,7 @@ I also added fallback DNS servers, so lookups keep working if one upstream fails
 
 **Fix.** The VPN container has a built-in HTTP proxy. I turned it on, kept it off the host's ports so only containers can use it, and set only that one indexer to go through it. Everything else still goes direct.
 
-**What I learned.** Test from more than one place before blaming the app. And route only what needs it through the VPN, instead of everything.
+**What I learned.** Test from more than one place before blaming the app, and send only what needs it through the VPN.
 
 ---
 
@@ -287,7 +285,7 @@ I also set the server's public address in its settings. It still said `localhost
 
 Nothing ran it. The laptop runs Linux, and the download was never opened.
 
-**What I learned.** Automation will happily fetch whatever matches a name. Block what should never arrive at the download step, instead of trusting every source to be clean.
+**What I learned.** The library apps fetch whatever matches a name, and not every source is clean. Block file types that should never arrive at the download step.
 
 ---
 
@@ -304,7 +302,7 @@ Nothing ran it. The laptop runs Linux, and the download was never opened.
 3. **The wired network stayed up.** My desktop, wired through the switch to the same router, never lost its connection. An outside website check also alerted, because the internet itself was gone for about a minute.
 4. **The router updated itself.** Its log showed an automatic firmware update starting at that exact time. The update restarts the Wi-Fi radios.
 
-After the Wi-Fi came back, the VPN reconnected and my guard script recreated the download client, just as it was built to.
+After the Wi-Fi came back, the VPN reconnected and my guard script recreated the download client.
 
 **Fix.** Moved the router's automatic updates from nightly to Sunday at 04:00. I also gave every server a fixed address in the router while I was there.
 
@@ -323,7 +321,7 @@ After the Wi-Fi came back, the VPN reconnected and my guard script recreated the
 1. **Wi-Fi power saving** was already off.
 2. **Turning off Wi-Fi 6** made no difference, so I undid it.
 3. **My own changes and system updates** didn't line up with the first crash.
-4. **The router's log did.** The router picks its own 5 GHz channel, and it had moved from channel 36 to 149 one second before the first crash. It stayed on the high channels (149 to 157) from then on. In the month before, it had only used channels 36 to 48, without a single crash.
+4. **The router's log** showed the match. The router picks its own 5 GHz channel, and it had moved from channel 36 to 149 one second before the first crash. It stayed on the high channels (149 to 157) from then on. In the month before, it had only used channels 36 to 48, without a single crash.
 
 **Fix.**
 
@@ -331,6 +329,6 @@ After the Wi-Fi came back, the VPN reconnected and my guard script recreated the
 2. Added a small systemd timer on the laptop as a safety net. If neither the NAS nor the internet answers, it resets the Wi-Fi chip and reloads the driver, and restarts the laptop as a last resort. My first version pinged the router to see if it was online, but the laptop's own firewall blocks that, so it could never see that the Wi-Fi was fine. Now it checks connections the firewall allows.
 3. Made the download client's guard script wait for the NAS before it starts containers after a restart.
 
-**Result.** No crashes in the 3 days and 18 hours that followed, compared with over 200 in the six days before.
+**Result.** No crashes in the 3 days and 18 hours that followed.
 
-**What I learned.** Find the exact second a problem started, then look for what else happened at that second, also on other devices. The laptop's log only said what broke. The router's log said why. And test a repair script against a healthy system too, not just a broken one.
+**What I learned.** Find the exact second a problem started, then check what other devices logged at that second. The laptop's log showed what broke, but the reason was in the router's log. And test a repair script on a healthy system too, because mine thought working Wi-Fi was offline.

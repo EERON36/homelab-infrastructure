@@ -98,21 +98,21 @@ Everything runs in LXC containers, except my project machines, which are VMs.
 
 A UniFi Express 7 is my gateway and Wi-Fi access point. An 8-port unmanaged switch behind it connects the wired machines. The runner laptop is on Wi-Fi for now.
 
-- **Two networks.** The main LAN holds the lab. Guests get their own network on a separate VLAN, isolated from the LAN, with client isolation so guest devices can't see each other either.
-- **Public DNS for guests.** Guests can't reach my AdGuard server, so their network hands out public DNS servers directly. Before I changed that, guest devices waited on a DNS server they weren't allowed to reach, and every lookup was slow.
-- **Fixed addresses for servers.** Every server, node and service container has a DHCP reservation, set to the address it already had, so nothing in my configs had to change. Phones and laptops still get addresses from the pool.
-- **Updates on my schedule.** Router firmware updates install on Sunday at 04:00. The default nightly update once dropped the Wi-Fi at midnight and took the media stack offline: see [troubleshooting entry 17](docs/troubleshooting.md#17-everything-on-the-laptop-went-down-at-midnight).
-- **Fixed 5 GHz channel.** The router used to pick its own channel. When it moved to a higher one, the runner laptop's Wi-Fi chip began crashing several times a day, so the channel is now locked: see [troubleshooting entry 18](docs/troubleshooting.md#18-the-laptops-wi-fi-kept-crashing-after-the-router-changed-channel).
+- The main LAN holds the lab. Guests get their own network on a separate VLAN, isolated from the LAN, with client isolation so guest devices can't see each other either.
+- Guests can't reach my AdGuard server, so their network hands out public DNS servers directly. Before I changed that, guest devices waited on a DNS server they weren't allowed to reach, and every lookup was slow.
+- Every server, node and service container has a DHCP reservation, set to the address it already had, so nothing in my configs had to change. Phones and laptops still get addresses from the pool.
+- Router firmware updates install on Sunday at 04:00. The default nightly update once dropped the Wi-Fi at midnight and took the media stack offline: see [troubleshooting entry 17](docs/troubleshooting.md#17-everything-on-the-laptop-went-down-at-midnight).
+- The router used to pick its own 5 GHz channel. When it moved to a higher one, the runner laptop's Wi-Fi chip began crashing several times a day, so the channel is now locked: see [troubleshooting entry 18](docs/troubleshooting.md#18-the-laptops-wi-fi-kept-crashing-after-the-router-changed-channel).
 
 ## DNS and local names
 
 AdGuard Home is the DNS server for the whole network. It blocks ads, trackers and known malicious domains.
 
-- **Encrypted upstreams.** Lookups go out over DNS-over-HTTPS to two providers, with plain fallbacks if both fail.
-- **DNSSEC on**, so forged answers are rejected.
-- **Blocklists:** a general ad list, two well-known community lists, and a threat-intelligence list for phishing and malware domains.
-- **Short local names.** Instead of remembering IP addresses and ports, I type names like `homepage.home`. AdGuard points them at the reverse proxy, which forwards each one to the right service. Those proxy entries only accept connections from my home network and Tailscale.
-- **Public sites only answer Cloudflare.** The few public addresses accept traffic from Cloudflare, my home network and Tailscale, so nobody can skip Cloudflare by going straight to my IP.
+- Lookups go out over DNS-over-HTTPS to two providers, with plain fallbacks if both fail.
+- DNSSEC is on, so forged answers are rejected.
+- I block with a general ad list, two well-known community lists and a threat-intelligence list for phishing and malware domains.
+- Instead of remembering IP addresses and ports, I type names like `homepage.home`. AdGuard points them at the reverse proxy, which forwards each one to the right service. Those proxy entries only accept connections from my home network and Tailscale.
+- The few public addresses accept traffic from Cloudflare, my home network and Tailscale, so nobody can skip Cloudflare by going straight to my IP.
 
 ## Password manager backups
 
@@ -149,7 +149,7 @@ Three data disks of different sizes (1.5, 2 and 4 TB) are pooled into one 7.4 TB
 
 The hardware is old, so I'm keeping it on OpenMediaVault 7 with security updates and plan to replace it within a year instead of upgrading.
 
-Downloads and the media library sit on the same share on purpose. That way a finished download is just renamed into place instead of copied.
+Downloads and the media library sit on the same share, so a finished download is renamed into place instead of copied.
 
 Earlier this year a disk failed and I lost some media. Since then I check the library with a script (missing files, duplicates, odd folders) instead of trusting what the folders look like.
 
@@ -207,12 +207,12 @@ The graphics card has 8 GB of memory, and that decides which models fit if I set
 
 I moved my work laptop from Windows to Fedora with KDE Plasma. It drives a 3440x1440 ultrawide and a second, vertical monitor, and has to stay smooth with the desktop zoomed in. It has only integrated Intel graphics, so I measured first and changed things one at a time:
 
-- **Video on the graphics chip.** Fedora leaves some video formats out of its driver. With Intel's full driver from RPM Fusion, a 1440p AV1 test clip went from 51% of a processor core to 4%.
-- **Smooth zoom.** I use my own KDE plugin, [Zoom per Screen](https://github.com/EERON36/kwin-zoom-per-screen), which zooms one monitor at a time. Its sharp text scaling kept the graphics chip at 100% and made video choppy. The cause was a color conversion that ran up to 21 times for every pixel. Running it once made the scaling about three times faster, and the text looks the same.
-- **Lower network delay.** Wi-Fi power saving added delay to everything I do over remote desktop. With it off, the average delay to my router went from 19 ms to 3 ms.
-- **One key moves both monitors.** My workstation and the laptop share two monitors. A shortcut runs `kscreen-doctor --dpms off`, which turns off the screens on one computer, and the monitors then find the other one by themselves.
-- **A fallback for the zoom.** The plugin has to be rebuilt after Plasma updates. A small check at login turns on KDE's own zoom if mine didn't load, so I'm never without it.
-- **Same setup as at home.** Automatic window tiling, the same shortcuts and terminal tools, and a bright frame around the active window. Charging stops at 80%, because the laptop is nearly always plugged in.
+- Fedora leaves some video formats out of its driver. With Intel's full driver from RPM Fusion, a 1440p AV1 test clip went from 51% of a processor core to 4%.
+- I use my own KDE plugin, [Zoom per Screen](https://github.com/EERON36/kwin-zoom-per-screen), which zooms one monitor at a time. Its sharp text scaling kept the graphics chip at 100% and made video choppy. The cause was a color conversion that ran up to 21 times for every pixel. Running it once made the scaling about three times faster, and the text looks the same.
+- Wi-Fi power saving added delay to everything I do over remote desktop. With it off, the average delay to my router went from 19 ms to 3 ms.
+- My workstation and the laptop share two monitors. A shortcut runs `kscreen-doctor --dpms off`, which turns off the screens on one computer, and the monitors then find the other one by themselves.
+- The zoom plugin has to be rebuilt after Plasma updates. A small check at login turns on KDE's own zoom if mine didn't load, so I'm never without it.
+- The rest is set up like my computer at home, with automatic window tiling, the same shortcuts and terminal tools, and a bright frame around the active window. Charging stops at 80%, because the laptop is nearly always plugged in.
 
 I set it up over SSH from my workstation, and wrote down every change with how to undo it.
 
