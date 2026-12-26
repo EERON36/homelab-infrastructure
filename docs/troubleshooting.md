@@ -23,6 +23,7 @@ This log grows as the lab does.
 15. [Password manager extension said my password was wrong](#15-password-manager-extension-said-my-password-was-wrong)
 16. [A fake episode that was really a program](#16-a-fake-episode-that-was-really-a-program)
 17. [Everything on the laptop went down at midnight](#17-everything-on-the-laptop-went-down-at-midnight)
+18. [The laptop's Wi-Fi kept crashing after the router changed channel](#18-the-laptops-wi-fi-kept-crashing-after-the-router-changed-channel)
 
 ---
 
@@ -308,3 +309,28 @@ After the Wi-Fi came back, the VPN reconnected and my guard script recreated the
 **Fix.** Moved the router's automatic updates from nightly to Sunday at 04:00. I also gave every server a fixed address in the router while I was there.
 
 **What I learned.** Check each layer before guessing: is the machine awake, is the link up, is the router up. The lid was a red herring. Wi-Fi is the weak link for anything that acts as a server, so the laptop should be on a cable.
+
+---
+
+## 18. The laptop's Wi-Fi kept crashing after the router changed channel
+
+**Area:** Networking, Wi-Fi, Linux drivers · **Tools:** `journalctl`, `iw`, UniFi logs, systemd timers, Bash
+
+**What I saw.** The runner laptop had been stable for a month. Then it started dropping off the network several times a day and took every container on it down. Often only a restart brought it back.
+
+**Cause.** The kernel log showed the Wi-Fi chip's own firmware crashing and restarting, over 200 times in six days (`iwlwifi: Microcode SW error detected`, Intel AX201). I ruled things out one at a time:
+
+1. **Wi-Fi power saving** was already off.
+2. **Turning off Wi-Fi 6** made no difference, so I undid it.
+3. **My own changes and system updates** didn't line up with the first crash.
+4. **The router's log did.** The router picks its own 5 GHz channel, and it had moved from channel 36 to 149 one second before the first crash. It stayed on the high channels (149 to 157) from then on. In the month before, it had only used channels 36 to 48, without a single crash.
+
+**Fix.**
+
+1. Locked the router's 5 GHz Wi-Fi to channel 36. The laptop came back within about a minute, without a restart.
+2. Added a small systemd timer on the laptop as a safety net. If neither the NAS nor the internet answers, it resets the Wi-Fi chip and reloads the driver, and restarts the laptop as a last resort. My first version pinged the router to see if it was online, but the laptop's own firewall blocks that, so it could never see that the Wi-Fi was fine. Now it checks connections the firewall allows.
+3. Made the download client's guard script wait for the NAS before it starts containers after a restart.
+
+**Result.** No crashes in the 3 days and 18 hours that followed, compared with over 200 in the six days before.
+
+**What I learned.** Find the exact second a problem started, then look for what else happened at that second, also on other devices. The laptop's log only said what broke. The router's log said why. And test a repair script against a healthy system too, not just a broken one.
