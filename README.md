@@ -196,12 +196,18 @@ The code, setup and screenshots are in its own repository.
 
 ## Local AI models
 
-Nothing is running at the moment. Before I moved my workstation from Kubuntu to CachyOS, I ran AI models locally on it, with no cloud services involved:
+I run AI models on my workstation, with no cloud services involved. It's an experiment: I want to see how much a normal gaming PC can do, and I plan to compare different models.
 
-- **Windows:** ComfyUI for image generation, kohya for LoRA training, and Qwen3-TTS for speech
-- **Kubuntu:** LM Studio running Qwen3-Coder to help with code
+| Used for | Model | Runs on |
+| --- | --- | --- |
+| Chat and coding | Qwen 4 35B, 4-bit (UD-IQ4_XS) | llama.cpp, with a chat page in the browser and OpenCode for working on files |
+| Images for a video project | Z-Image Turbo, 8-bit | ComfyUI |
 
-The graphics card has 8 GB of memory, and that decides which models fit if I set it up again.
+The graphics card only has 8 GB of memory, and the language model is much bigger than that. It works because the model is a mixture of experts: only a small part is used for each word. Most of it stays in system memory, and the most used parts are kept on the card. It writes about 38 tokens per second and reads long texts at about 390.
+
+I start the models by hand when I need them. The language model only accepts connections from the workstation itself, and OpenCode is set to ask before it edits files or runs commands.
+
+Before I moved from Kubuntu to CachyOS, I used ComfyUI, kohya for LoRA training and Qwen3-TTS for speech on Windows, and LM Studio with Qwen3-Coder on Kubuntu.
 
 ## Work laptop
 
