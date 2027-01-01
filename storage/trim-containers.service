@@ -1,0 +1,8 @@
+[Unit]
+Description=Hand back the empty space of all running containers
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/local/sbin/trim-containers.sh

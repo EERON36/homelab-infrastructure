@@ -369,6 +369,6 @@ This matters because the guests are promised more space than the pool has. If a 
 
 **Fix.** Ran `pct fstrim` from the host for each container. It took under 30 seconds with everything running, and the pool went from 81% to 41%. No files were deleted.
 
-A systemd timer on the node now does this every Wednesday at 05:00 for all running containers, and logs how full the pool was before and after.
+A systemd timer on the node now does this every Wednesday at 05:00 for all running containers: [storage/](../storage/). Each run adds one line to a log with how full the pool was before and after. In a month or two that shows how fast the empty space builds up, and if once a week is the right rhythm.
 
 **What I learned.** With thin provisioning, "used" in the guest and "used" on the host are two different numbers, so compare them before buying a bigger disk. I also looked at shrinking the host's own partition to make room, which would have meant taking the node offline for a problem that wasn't a lack of space.

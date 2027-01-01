@@ -76,7 +76,7 @@ Two mini PCs run as one Proxmox VE 9 cluster, so I can manage both from the same
 - I use VMs when I need a full kernel or more isolation, like test and backup machines for my own projects.
 - Both nodes use the NAS as shared storage for backups, ISO images and templates.
 - Backups of every guest run once a month with `vzdump` and are stored on the NAS.
-- Guest disks are thin provisioned, so together they are promised more space than the disk has. Containers can't hand back the space of deleted files by themselves, so a weekly timer on node 2 does it with `pct fstrim`: see [troubleshooting entry 20](docs/troubleshooting.md#20-a-node-was-81-full-but-half-of-it-was-empty).
+- Guest disks are thin provisioned, so together they are promised more space than the disk has. Containers can't hand back the space of deleted files by themselves, so a weekly timer on node 2 does it with `pct fstrim` ([storage/](storage/)): see [troubleshooting entry 20](docs/troubleshooting.md#20-a-node-was-81-full-but-half-of-it-was-empty).
 
 ### What runs on it
 
