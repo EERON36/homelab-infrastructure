@@ -22,6 +22,8 @@ Real problems I've run into while building and running my homelab. I write each 
 16. [A fake episode that was really a program](#16-a-fake-episode-that-was-really-a-program)
 17. [Everything on the laptop went down at midnight](#17-everything-on-the-laptop-went-down-at-midnight)
 18. [The laptop's Wi-Fi kept crashing after the router changed channel](#18-the-laptops-wi-fi-kept-crashing-after-the-router-changed-channel)
+19. [My password backup failed for 30 nights without a word](#19-my-password-backup-failed-for-30-nights-without-a-word)
+20. [A node was 81% full, but half of it was empty](#20-a-node-was-81-full-but-half-of-it-was-empty)
 
 ---
 
@@ -332,3 +334,39 @@ After the Wi-Fi came back, the VPN reconnected and my guard script recreated the
 **Result.** No crashes in the 3 days and 18 hours that followed.
 
 **What I learned.** Find the exact second a problem started, then check what other devices logged at that second. The laptop's log showed what broke, but the reason was in the router's log. And test a repair script on a healthy system too, because mine thought working Wi-Fi was offline.
+
+---
+
+## 19. My password backup failed for 30 nights without a word
+
+**Area:** Backups, Linux, cron · **Tools:** cron, `pct`, Bash, SQLite
+
+**What I saw.** Nothing, and that was the problem. I was looking up when my jobs run, to put them in my dashboard's calendar, and found the same line 30 times in the log of the nightly Vaultwarden backup: `pct: not found`. The only copy on the NAS was the one I made by hand on the day I set it up.
+
+**Cause.** `pct` is in `/usr/sbin`. My own shell looks there, so the script worked when I tested it. Cron uses a shorter list of folders, `/usr/bin:/bin`, and never found the command. The errors went to a log file that nobody reads.
+
+The monthly Proxmox backup still had the whole container, so I was never without a backup. But the newest one was almost four weeks old.
+
+**Fix.**
+
+1. Added a `PATH` line to the cron file.
+2. Ran the job with the same small environment cron gives it, instead of my own shell.
+3. Opened the new copy, ran SQLite's integrity check on it and checked that my newest entries were in it.
+
+**What I learned.** Test a scheduled job the way the scheduler runs it, not from my own shell. And a backup that only writes to a log can fail for a month. It should report when it works, so that silence raises the alarm.
+
+---
+
+## 20. A node was 81% full, but half of it was empty
+
+**Area:** Storage, Proxmox, LVM · **Tools:** `lvs`, `df`, `du`, `pct fstrim`
+
+**What I saw.** The container storage on node 2 was 81% full. Jellyfin's container used 97 GB of it, but inside the container there were only 32 GB of files.
+
+**Cause.** The storage is an LVM thin pool: a guest only takes space when it writes something. When it deletes a file, the space only comes back if the guest says so with a "trim". Jellyfin writes and deletes large temporary video files all the time. An unprivileged container isn't allowed to trim its own disk, so its weekly `fstrim` timer is skipped without an error, and the pool only grew.
+
+This matters because the guests are promised more space than the pool has. If a thin pool gets completely full, every guest on it can get write errors, not just the one that filled it.
+
+**Fix.** Ran `pct fstrim` from the host for each container. It took under 30 seconds with everything running, and the pool went from 81% to 41%. No files were deleted.
+
+**What I learned.** With thin provisioning, "used" in the guest and "used" on the host are two different numbers, so compare them before buying a bigger disk. I also looked at shrinking the host's own partition to make room, which would have meant taking the node offline for a problem that wasn't a lack of space.
