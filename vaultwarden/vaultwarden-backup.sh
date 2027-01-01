@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs on the Proxmox host. The Vaultwarden container makes a consistent copy, this host stores it on the NAS.
-# Cron, every night at 03:30:
+# /etc/cron.d/vaultwarden-backup, every night at 03:30. The PATH line is needed: pct is in /usr/sbin, where cron doesn't look by itself.
+#   PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 #   30 3 * * * root /usr/local/bin/vaultwarden-backup.sh >> /var/log/vaultwarden-backup.log 2>&1
 set -eu
 CT=102                       # Vaultwarden container ID

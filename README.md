@@ -4,7 +4,7 @@ This is my home lab. I built it to learn Linux, virtualisation and networking ha
 
 Here I write down what I run, why I set it up the way I did, and the problems I've had to solve along the way. Passwords, keys, domain names and IP addresses are left out.
 
-Last updated: December 2026.
+Last updated: January 2027.
 
 ## Overview
 
@@ -19,7 +19,7 @@ flowchart TB
     subgraph cluster[Proxmox VE 9 cluster]
         direction LR
         node1[Node 1<br/>i5-7300U, 16 GB<br/>10 LXC, 3 VM]
-        node2[Node 2<br/>i5-8500T, 8 GB<br/>2 LXC, 1 VM]
+        node2[Node 2<br/>i5-8500T, 8 GB<br/>4 LXC, 1 VM]
         node3[Node 3<br/>planned]:::planned
     end
 
@@ -59,7 +59,7 @@ flowchart TB
 | Router | UniFi Express 7 | Gateway, Wi-Fi and DHCP |
 | Switch | 8-port unmanaged switch | Wired connections for the servers and workstation |
 | Proxmox node 1 | Mini PC, Intel i5-7300U, 16 GB RAM | Core services and VMs for my own projects |
-| Proxmox node 2 | Mini PC, Intel i5-8500T, 8 GB RAM | Media services and a backup VM |
+| Proxmox node 2 | Mini PC, Intel i5-8500T, 8 GB RAM | Media services, pages for my own projects and a backup VM |
 | Proxmox node 3 | Mini PC | Joining the cluster next |
 | NAS | HP MicroServer Gen7 (AMD Turion II Neo N54L), 2 GB RAM, 3 data disks and 1 parity disk (11.5 TB raw) | OpenMediaVault 7, NFS and SMB shares |
 | Laptop | Ubuntu 26.04, always on | GitHub Actions runners and Docker |
@@ -75,7 +75,8 @@ Two mini PCs run as one Proxmox VE 9 cluster, so I can manage both from the same
 - I run services in LXC containers by default. They use little memory, which matters on small hardware, and one service per container makes each one easy to back up or move.
 - I use VMs when I need a full kernel or more isolation, like test and backup machines for my own projects.
 - Both nodes use the NAS as shared storage for backups, ISO images and templates.
-- Backups run on a schedule with `vzdump` and are stored on the NAS.
+- Backups of every guest run once a month with `vzdump` and are stored on the NAS.
+- Guest disks are thin provisioned, so together they are promised more space than the disk has. Containers can't hand back the space of deleted files by themselves, so a weekly timer on node 2 does it with `pct fstrim` ([storage/](storage/)): see [troubleshooting entry 20](docs/troubleshooting.md#20-a-node-was-81-full-but-half-of-it-was-empty).
 
 ### What runs on it
 
@@ -90,9 +91,9 @@ Two mini PCs run as one Proxmox VE 9 cluster, so I can manage both from the same
 | Documentation | BookStack |
 | Media | Jellyfin, Audiobookshelf |
 | Utilities | Actual Budget, Stirling-PDF |
-| My own projects | Test, staging and backup VMs |
+| My own projects | Yagura (overview of my AI sessions), project pages for my courses, and test, staging and backup VMs |
 
-Everything runs in LXC containers, except my project machines, which are VMs.
+Everything runs in LXC containers, except my test, staging and backup machines, which are VMs.
 
 ## Network
 
@@ -122,6 +123,8 @@ Vaultwarden holds all my passwords, so it gets its own nightly backup on top of 
 - The host moves the copy to its own folder on the NAS, readable by root only, and keeps 30 days.
 - The passwords inside are still encrypted with my master password, so a copy on its own is useless to someone else.
 
+For its first month this job failed every night without telling me: see [troubleshooting entry 19](docs/troubleshooting.md#19-my-password-backup-failed-for-30-nights-without-a-word).
+
 The scripts: [vaultwarden/](vaultwarden/)
 
 ## Homepage dashboard
@@ -138,6 +141,8 @@ I set it up so the dashboard can look but not touch:
 - The laptop's Docker is reached through a socket proxy that only allows listing containers and reading stats, and a firewall rule lets only the dashboard reach it.
 - The VPN container's status API needs a key, and that key only opens three read-only routes.
 - All keys live in an `.env` file next to the dashboard, not in its config files.
+
+The page also has a "Coming up" calendar. It shows new episodes and films, my Outlook calendar and the homelab's own jobs, like backups and router updates. Those jobs are in a small iCal file next to the dashboard, so I can see that something runs tonight before I restart a machine.
 
 The background is an original mecha hangar I drew as an SVG.
 
@@ -193,6 +198,16 @@ The Compose file: [media-stack/docker-compose.yml](media-stack/docker-compose.ym
 - It has a small JSON endpoint, so my dashboard shows the book I'm reading now and how many are waiting.
 
 The code, setup and screenshots are in its own repository.
+
+## Yagura
+
+Yagura (Japanese for watchtower) is a page I use to keep track of several AI coding sessions at once: what each one is working on, and which one is waiting for an answer from me. It runs in its own small LXC container on node 2, so it stays up when my workstation is off.
+
+- It is plain Python with nothing extra to install, and needs about 30 MB of memory.
+- It only answers my home network and Tailscale. Other connections are closed before anything they send is read. It is not behind the reverse proxy or Cloudflare, because it shows private work.
+- It can't start anything. My workstation sends it news with a key, and it never connects back, so a mistake in the page can't become a way into my computers.
+- The service runs as its own user without a login, and systemd only lets it write to its own data folder.
+- A script sets up the container and updates the program. I tested it against a fake Proxmox first, and the real one still found a mistake: my script's strict file permissions also applied to the folder Proxmox makes for a new container, so it couldn't unpack the system into it.
 
 ## Local AI models
 

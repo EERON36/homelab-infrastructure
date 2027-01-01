@@ -1,0 +1,9 @@
+[Unit]
+Description=Every Wednesday at 05:00: hand back the empty space of all running containers
+
+[Timer]
+OnCalendar=Wed 05:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
